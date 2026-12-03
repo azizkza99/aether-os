@@ -22,8 +22,17 @@ body {
   min-height: 100vh;
   background: #020205;
   color: #ffffff;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
   overflow-x: hidden;
+}
+
+@theme {
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+
+input {
+  caret-color: var(--aether-accent);
 }
 
 button,
@@ -72,6 +81,31 @@ button {
 .aether-soft-button:focus-visible {
   outline: 2px solid var(--aether-accent);
   outline-offset: 3px;
+}
+
+/* Faint phosphor scanlines inside the terminal, not over the whole page. */
+.aether-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.025) 0,
+    rgb(255 255 255 / 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.aether-caret {
+  display: inline-block;
+  width: 0.6rem;
+  height: 1rem;
+  background: var(--aether-accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .quantum-card {

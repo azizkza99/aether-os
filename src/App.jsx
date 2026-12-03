@@ -76,6 +76,23 @@ const networkNodes = [
   { name: 'NODE_03 / GUARD', status: 'SIMULATED · READY', latency: '0.4 ms' },
 ]
 
+// The boot sequence is the page's one orchestrated moment: lines arrive in
+// order like a real start-up log, then the prompt takes over.
+const BOOT_LINES = [
+  '[ ok ] aether_os browser simulation, build 1.0',
+  '[ ok ] mounting local file buffer: 3 files, 1 directory',
+  '[ ok ] generating telemetry in this tab only',
+  '[ ok ] network access: none',
+  "SIMULATION READY. Type 'help' to explore.",
+]
+const BOOT_STEP_MS = 260
+
+function lineTone(line) {
+  if (line.startsWith('> ')) return 'command'
+  if (line.startsWith('[ ok ]')) return 'boot'
+  return 'output'
+}
+
 function resolveDirectory(fsRoot, path) {
   const segments = path.split('/').filter(Boolean)
   let pointer = fsRoot.root.content
@@ -129,13 +146,24 @@ export default function App() {
     ram: 44.2,
     uptime: 0,
   })
-  const [logs, setLogs] = useState([
-    'SIMULATION READY // AETHER_OS browser demo',
-    'LOCAL FILE BUFFER, GENERATED TELEMETRY & VISUAL MESH LOADED.',
-    "TYPE 'help' TO EXPLORE. THIS DEMO HAS NO DEVICE OR NETWORK ACCESS.",
-  ])
+  const [logs, setLogs] = useState(BOOT_LINES)
+  const [bootCount, setBootCount] = useState(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? BOOT_LINES.length
+      : 0,
+  )
+  const booting = bootCount < BOOT_LINES.length
 
   const theme = themes[currentTheme]
+
+  useEffect(() => {
+    if (!booting) return undefined
+    const timer = window.setTimeout(
+      () => setBootCount((count) => count + 1),
+      bootCount === 0 ? 450 : BOOT_STEP_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [bootCount, booting])
 
   useEffect(() => {
     try {
@@ -149,10 +177,13 @@ export default function App() {
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches
-    logsEndRef.current?.scrollIntoView({
+    // Scroll only the log itself; scrollIntoView would also move the page.
+    const log = logsEndRef.current?.parentElement
+    log?.scrollTo({
+      top: log.scrollHeight,
       behavior: reducedMotion ? 'auto' : 'smooth',
     })
-  }, [logs])
+  }, [logs, bootCount])
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -626,7 +657,7 @@ export default function App() {
   }
 
   const tabButtonClass = (tabName) =>
-    `rounded-xl px-4 py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aether-accent)] ${
+    `whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aether-accent)] ${
       activeTab === tabName
         ? 'bg-white/10 text-white shadow'
         : 'text-gray-400 hover:text-white'
@@ -634,7 +665,7 @@ export default function App() {
 
   return (
     <div
-      className={`relative min-h-screen overflow-x-hidden bg-[#020205] font-sans text-white ${theme.selection}`}
+      className={`relative min-h-screen overflow-x-hidden bg-[#020205] font-mono text-white ${theme.selection}`}
       style={{ '--aether-accent': theme.accentColor }}
     >
       <a className="skip-link" href="#workspace">
@@ -679,8 +710,13 @@ export default function App() {
                 type="button"
                 onClick={() => setCurrentTheme(themeKey)}
                 aria-pressed={currentTheme === themeKey}
-                className="rounded-full px-2.5 py-1 font-mono text-[10px] text-gray-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aether-accent)] aria-pressed:bg-white/15 aria-pressed:text-white"
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] text-gray-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aether-accent)] aria-pressed:bg-white/15 aria-pressed:text-white"
               >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: themes[themeKey].accentColor }}
+                  aria-hidden="true"
+                />
                 {themeKey}
               </button>
             ))}
@@ -697,9 +733,9 @@ export default function App() {
             onClick={() => setConsoleOpen((open) => !open)}
             aria-expanded={consoleOpen}
             aria-controls="terminal-panel"
-            className={`aether-soft-button rounded-xl border px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider backdrop-blur-md ${theme.border}`}
+            className={`aether-soft-button rounded-lg border px-4 py-2 font-mono text-xs font-semibold backdrop-blur-md ${theme.border}`}
           >
-            {consoleOpen ? 'Hide Console' : 'Show Console'}
+            {consoleOpen ? 'hide console' : 'show console'}
           </button>
         </div>
       </header>
@@ -717,7 +753,7 @@ export default function App() {
               <span aria-hidden="true">✦</span>
               INTERACTIVE PORTFOLIO DEMO // NO DEVICE OR NETWORK ACCESS
             </div>
-            <h1 className="text-4xl font-black tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="text-[2.1rem] font-extrabold leading-[1.05] tracking-[-0.04em] sm:text-5xl lg:text-[4.25rem]">
               Neural Command Center
               <span style={{ color: theme.accentColor }}>.</span>
             </h1>
@@ -729,7 +765,7 @@ export default function App() {
           </div>
 
           <div
-            className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-black/60 p-1.5 font-mono backdrop-blur-md lg:w-auto"
+            className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-black/60 p-1.5 font-mono backdrop-blur-md lg:w-auto lg:shrink-0"
             role="tablist"
             aria-label="Aether workspaces"
           >
@@ -792,17 +828,35 @@ export default function App() {
                   </div>
                 </div>
                 <div
-                  className="flex h-80 flex-col space-y-2 overflow-y-auto p-5 font-mono text-xs sm:p-6"
+                  className="aether-scanlines flex h-80 flex-col space-y-1.5 overflow-y-auto p-5 font-mono text-[0.8rem] sm:p-6"
                   style={{ color: theme.accentColor }}
                   role="log"
                   aria-live="polite"
                   aria-label="Terminal output"
                 >
-                  {logs.map((log, index) => (
-                    <div key={`${index}-${log}`} className="whitespace-pre-wrap leading-relaxed">
-                      {log}
-                    </div>
-                  ))}
+                  {(booting ? logs.slice(0, bootCount) : logs).map((log, index) => {
+                    const tone = lineTone(log)
+                    return (
+                      <div
+                        key={`${index}-${log}`}
+                        className={`whitespace-pre-wrap leading-relaxed ${
+                          tone === 'command' ? 'mt-3 text-white' : tone === 'boot' ? 'text-gray-400' : ''
+                        }`}
+                      >
+                        {tone === 'boot' ? (
+                          <>
+                            <span style={{ color: theme.accentColor }}>[ ok ]</span>
+                            {log.slice(6)}
+                          </>
+                        ) : (
+                          log
+                        )}
+                      </div>
+                    )
+                  })}
+                  {booting ? (
+                    <span className="aether-caret" aria-hidden="true" />
+                  ) : null}
                   <div ref={logsEndRef} />
                 </div>
                 <form
